@@ -81,24 +81,22 @@ class TEIWriter(XMLWriter):
             glosslink_regex = r'(.*?)\[((?:\p{L}\p{M}*)+)\]\{([sen]):(\d+)\}(.*)'
             match = regex.fullmatch(glosslink_regex, content_left)
             while match:
-                self.gen.characters(match.group(1))
+                self.gen.characters(full_cleanup(match.group(1)))
                 word = match.group(2)
                 content_left = match.group(5)
                 link_type = match.group(3)
                 link_id = int(match.group(4))
                 link_ref = None
-                if link_type == 'e':
-                    if not ge_links.get(link_id):
+                if link_type in ('e', 's'):
+                    # Hidden targets can be absent even if other links in the gloss are available.
+                    links = ge_links if link_type == 'e' else gs_links
+                    link = links.get(link_id) if links else None
+                    if link and link.targetSoftId:
+                        link_ref = TEIWriter.normalize_for_ncname(f'{self.dictVersion}/{link.targetSoftId}')
+                    else:
                         print(
                             f'Invalid gloss link {link_type}:{link_id} in entry {self.debugEntry}'
-                            + f' (available links {ge_links}).\n')
-                    link_ref = TEIWriter.normalize_for_ncname(f'{self.dictVersion}/{ge_links[link_id].targetSoftId}')
-                elif link_type == 's':
-                    if not gs_links.get(link_id):
-                        print(
-                            f'Invalid gloss link {link_type}:{link_id} in entry {self.debugEntry}'
-                            + f' (available links {gs_links}).\n')
-                    link_ref = TEIWriter.normalize_for_ncname(f'{self.dictVersion}/{gs_links[link_id].targetSoftId}')
+                            + f' (available links {links}).\n')
                 else:
                     print(f'Empty gloss link {link_type}:{link_id} in entry {self.debugEntry}\n')
                 if link_ref:
@@ -109,7 +107,7 @@ class TEIWriter(XMLWriter):
                 else:
                     self.gen.characters(word)
                 match = regex.fullmatch(glosslink_regex, content_left)
-            self.gen.characters(content_left)
+            self.gen.characters(full_cleanup(content_left))
 
 
     def print_head(self, dictionary : str, title_long : str = 'Dictionary', title_short : str = None,
